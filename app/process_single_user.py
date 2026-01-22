@@ -5,14 +5,17 @@ import random
 from datetime import datetime, timedelta
 from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
+import os
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
 
 # ==========================================
 # 1. CENTRAL CONFIGURATION (ALL 10 PERSONAS)
 # ==========================================
-MODEL_FILE = "gmm_model.pkl"
+MODEL_FILE = "../models/gmm_model.pkl"
 START_DATE = datetime(2025, 10, 6) # Start on a Monday
 
-# TWEAK HERE: 'gyro_var' controls cornering intensity
 USER_MIX_CONFIG = {
     
     "Commuter_Trips": {
@@ -62,13 +65,13 @@ USER_MIX_CONFIG = {
     },
     "Strava_Hunter_Trips": {
         "count": 10, "speed_avg": 34.0, "speed_var": 12.0, "acc_base": 1.0, "acc_var": 0.05,
-        "gyro_var": 3.0, # Aggressive
+        "gyro_var": 3.0,
         "stops_prob": 0.01, "rain_prob": 0.10, "start_hour": 6, "day_type": "any", "temp_base": 15
     }
 }
 
 # ==========================================
-# 2. CORE LOGIC (DO NOT TOUCH)
+# 2. CORE LOGIC
 # ==========================================
 
 class ClusterEngine:
@@ -98,7 +101,6 @@ def _make_trip(config, trip_index):
             speed = max(0, np.random.normal(config['speed_avg'], config['speed_var']))
         
         acc = np.random.normal(config['acc_base'], config['acc_var'])
-        # NEW: Simulate Gyro based on config
         gyro_v = config.get('gyro_var', 0.1)
         gyro_x = np.random.normal(0, gyro_v)
         gyro_y = np.random.normal(0, gyro_v)
@@ -107,8 +109,12 @@ def _make_trip(config, trip_index):
         rows.append({
             "timestamp": base_time + timedelta(seconds=sec),
             "gps_speed_kmh": speed,
+            "acc_x": np.random.normal(0, config['acc_var']), 
+            "acc_y": np.random.normal(0, config['acc_var']),
             "acc_z": acc,
             "gyro_x": gyro_x, "gyro_y": gyro_y, "gyro_z": gyro_z,
+            "gps_lat": 48.20 + (np.random.normal(0, 0.01)),
+            "gps_lon": 16.37 + (np.random.normal(0, 0.01)),
             "weather_temp_c": temp, "weather_rain": is_rain
         })
     return pd.DataFrame(rows)
@@ -136,7 +142,7 @@ def calculate_single_trip_features(trip_df):
         'stop_ratio': (trip_df['gps_speed_kmh'] < 3).sum() / total,
         'rain_ride_ratio': trip_df['weather_rain'].sum() / total,
         'cold_ride_ratio': (trip_df['weather_temp_c'] < 15).sum() / total,
-        'cornering_intensity': gyro_mag.mean() # NEW FEATURE
+        'cornering_intensity': gyro_mag.mean()
     }
     return pd.DataFrame([features])
 

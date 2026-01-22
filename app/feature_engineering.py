@@ -1,18 +1,21 @@
 import pandas as pd
 import numpy as np
+import os
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 # Configuration
-INPUT_FILE = "labeled_test_data.csv"
-OUTPUT_FILE = "user_features.csv"
+INPUT_FILE = "../data/labeled_test_data.csv"
+OUTPUT_FILE = "../data/user_features.csv"
 
 def preprocess_data(df):
     """
-    Cleans raw sensor data (FR-02).
+    Cleans raw sensor data
     """
     initial_count = len(df)
     
     # Check for new Gyro columns (FR-10)
-    required_cols = ['gps_speed_kmh', 'timestamp', 'user_id', 'weather_rain', 'weather_temp_c', 'gyro_x', 'gyro_y', 'gyro_z']
+    required_cols = ['gps_speed_kmh', 'timestamp', 'user_id', 'weather_rain', 'weather_temp_c', 'gyro_x', 'gyro_y', 'gyro_z', 'acc_x', 'acc_y', 'acc_z']
     missing = [c for c in required_cols if c not in df.columns]
     if missing:
         raise ValueError(f"Input file is missing columns: {missing}. Run the new generator first!")
@@ -39,7 +42,7 @@ def get_time_category(hour):
 
 def extract_features(df):
     """
-    Aggregates raw rows into a single behavioral vector per user (FR-03).
+    Aggregates raw rows into a single behavioral vector per user.
     """
     user_groups = df.groupby('user_id')
     features_list = []
@@ -62,13 +65,17 @@ def extract_features(df):
         vibration_index = group['acc_z'].std()
         stop_ratio = (group['gps_speed_kmh'] < 3).sum() / total_points
         
-        # FR-10: Gyroscope Feature
+        # Gyroscope Feature
         gyro_mag = np.sqrt(group['gyro_x']**2 + group['gyro_y']**2 + group['gyro_z']**2)
         cornering_intensity = gyro_mag.mean()
         
         # 4. Weather Metrics
         rain_ride_ratio = group['weather_rain'].sum() / total_points
         cold_ride_ratio = (group['weather_temp_c'] < 15).sum() / total_points
+
+        # 5. Metadata
+        # Approx distance assuming 1Hz sampling: sum(km/h) / 3600
+        total_dist_km = group['gps_speed_kmh'].sum() / 3600.0
 
         features_list.append({
             'user_id': user_id,
@@ -83,6 +90,7 @@ def extract_features(df):
             'rain_ride_ratio': rain_ride_ratio, 
             'cold_ride_ratio': cold_ride_ratio,
             'cornering_intensity': cornering_intensity,
+            'total_dist_km': total_dist_km, # NEW
             'true_label': group['persona_label'].iloc[0]
         })
         

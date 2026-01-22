@@ -3,7 +3,7 @@ import numpy as np
 from sklearn.mixture import GaussianMixture
 from cluster_engine import ClusterEngine
 
-MODEL_FILE = "gmm_model.pkl"
+MODEL_FILE = "../models/gmm_model.pkl"
 
 def test_prediction_logic():
     print(f"Loading {MODEL_FILE}...")

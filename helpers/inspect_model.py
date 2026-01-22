@@ -3,7 +3,7 @@ import numpy as np
 import joblib
 
 # --- CONFIGURATION ---
-MODEL_FILE = "gmm_model.pkl"
+MODEL_FILE = "../models/gmm_model.pkl"
 
 # --- RE-DEFINE CLASS (Required for loading) ---
 from sklearn.mixture import GaussianMixture

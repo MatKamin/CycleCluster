@@ -1,0 +1,74 @@
+[
+    {
+        "userId": "user_alpha",
+        "profileVersion": "1.1.0",
+        "profileLastUpdated": "2026-01-22T22:01:22.744614Z",
+        "dataPointsUsed": 1,
+        "primaryProfile": "P_01_Commuter",
+        "primaryProfileConfidence": 0.8224,
+        "profileDistribution": [
+            {
+                "personaId": "P_01_Commuter",
+                "probability": 0.8224
+            },
+            {
+                "personaId": "P_03_Occasional",
+                "probability": 0.1582
+            },
+            {
+                "personaId": "P_08_Fair_Weather",
+                "probability": 0.011
+            },
+            {
+                "personaId": "P_07_Safety",
+                "probability": 0.0058
+            },
+            {
+                "personaId": "P_05_E-Bike",
+                "probability": 0.0026
+            },
+            {
+                "personaId": "P_09_Night_Rider",
+                "probability": 0.0
+            },
+            {
+                "personaId": "P_04_MTB",
+                "probability": 0.0
+            },
+            {
+                "personaId": "P_06_Urban_LastMile",
+                "probability": 0.0
+            },
+            {
+                "personaId": "P_10_Strava_Hunter",
+                "probability": 0.0
+            },
+            {
+                "personaId": "P_02_Sport_Road",
+                "probability": 0.0
+            }
+        ],
+        "keyMetrics": {
+            "avgSpeed_kmh": 17.8,
+            "rainTolerance": 0.0,
+            "corneringIntensity": 0.05,
+            "totalDistance_km": 1.97,
+            "weekdayRideRatio": 0.0,
+            "routeDiversityIndex": 5.22,
+            "totalRides": 1
+        },
+        "trainingFeatures": {
+            "avg_speed": 17.78647,
+            "max_speed": 27.0,
+            "std_speed_var": 5.22424,
+            "weekend_ratio": 0.0,
+            "night_ride_ratio": 0.0,
+            "peak_hour_ratio": 1.0,
+            "vibration_index": 0.0,
+            "stop_ratio": 0.0,
+            "rain_ride_ratio": 0.0,
+            "cold_ride_ratio": 0.0,
+            "cornering_intensity": 0.05196
+        }
+    }
+]

@@ -70,8 +70,10 @@ async function stopSimulation() {
     document.getElementById("btnStopSim").disabled = true;
     document.getElementById("recordingIndicator").classList.remove("led-on");
 
+    const userId = document.getElementById('simUserSelect').value || "sim-user-" + Date.now().toString().slice(-4);
+
     const payload = {
-        userId: "sim-user-" + Date.now().toString().slice(-4),
+        userId: userId,
         trips: [{
             tripId: "sim_trip_01",
             startTime: simStartTimeObj.toISOString(),
@@ -121,13 +123,17 @@ function recordWaypoint() {
 
     let finalSpeed = currentSimSpeed;
     let accZ = 1.0;
+    let accX = 0.0, accY = 0.0;
     let gyroX = 0.03, gyroY = 0.03, gyroZ = 0.03;
 
     if (activeAction === 'cobble') {
         accZ = 1.0 + (Math.random() * 0.8);
+        accX = (Math.random() * 0.4) - 0.2; // Sideways shake
+        accY = (Math.random() * 0.4) - 0.2; // Forward/Back shake
     } else if (activeAction === 'corner') {
         gyroX = 2.0 + (Math.random() * 1.5);
         finalSpeed = finalSpeed * 0.9;
+        accX = 0.5; // Centrifugal force approx
     }
 
     if (finalSpeed > 0) {
@@ -136,13 +142,26 @@ function recordWaypoint() {
         if (finalSpeed < 0) finalSpeed = 0;
     }
 
+    // Weather Logic
+    const weatherVal = document.getElementById("simWeather").value;
+    let temp = 20;
+    let isRain = 0;
+    if (weatherVal === 'rain') { temp = 10; isRain = 1; }
+    if (weatherVal === 'snow') { temp = 0; isRain = 0; }
+
     const wp = {
         timestamp: new Date(simStartTimeObj.getTime() + secondsElapsed * 1000).toISOString(),
         gpsSpeedKmh: parseFloat(finalSpeed.toFixed(1)),
+        accelerometerX: parseFloat(accX.toFixed(2)),
+        accelerometerY: parseFloat(accY.toFixed(2)),
         accelerometerZ: parseFloat(accZ.toFixed(2)),
         gyroX: parseFloat(gyroX.toFixed(2)),
         gyroY: parseFloat(gyroY.toFixed(2)),
-        gyroZ: parseFloat(gyroZ.toFixed(2))
+        gyroZ: parseFloat(gyroZ.toFixed(2)),
+        gpsLat: 48.20 + (Math.random() * 0.001),
+        gpsLon: 16.37 + (Math.random() * 0.001),
+        weatherTemp: temp,
+        weatherRain: isRain
     };
     tripData.push(wp);
 
@@ -286,4 +305,147 @@ function initLiveChart() {
 }
 
 function setAction(act) { activeAction = act; }
-function clearAction() { activeAction = null; }
+// --- User Summary Logic ---
+
+async function refreshUserList() {
+    try {
+        const response = await fetch(`${API_URL}/users`);
+        const users = await response.json();
+
+        const summarySelect = document.getElementById('userSelect');
+        const simSelect = document.getElementById('simUserSelect');
+
+        // Preserve current selection if possible
+        const currentSimVal = simSelect.value;
+        const currentSummaryVal = summarySelect.value;
+
+        // Reset Sim options to base set
+        simSelect.innerHTML = `
+            <option value="user_alpha">User Alpha</option>
+            <option value="user_beta">User Beta</option>
+            <option value="user_gamma">User Gamma</option>
+        `;
+
+        // Reset Summary options
+        summarySelect.innerHTML = '<option value="" selected disabled>Choose a user...</option>';
+
+        users.forEach(u => {
+            // Add to Summary
+            const opt1 = document.createElement('option');
+            opt1.value = u;
+            opt1.textContent = u;
+            summarySelect.appendChild(opt1);
+
+            // Add to Sim (avoid dupes if DB contains alpha/beta)
+            if (!['user_alpha', 'user_beta', 'user_gamma'].includes(u)) {
+                const opt2 = document.createElement('option');
+                opt2.value = u;
+                opt2.textContent = u;
+                simSelect.appendChild(opt2);
+            }
+        });
+
+        if (currentSimVal) simSelect.value = currentSimVal;
+        if (currentSummaryVal) summarySelect.value = currentSummaryVal;
+
+    } catch (err) {
+        console.error("Failed to fetch user list:", err);
+    }
+}
+
+async function deleteUser() {
+    const userId = document.getElementById('userSelect').value;
+    if (!userId) {
+        alert("Please select a user first.");
+        return;
+    }
+
+    if (!confirm(`Are you sure you want to PERMANENTLY delete user '${userId}'?\n\nThis action cannot be undone.`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/users/${userId}`, {
+            method: 'DELETE'
+        });
+        const data = await response.json();
+
+        if (response.ok) {
+            alert("Success: " + data.message);
+            // Reset UI
+            document.getElementById('userSelect').value = "";
+            document.getElementById('userStatsBlock').style.display = 'none';
+            Plotly.purge('userPieChart');
+
+            // Refresh list
+            refreshUserList();
+        } else {
+            alert("Error: " + data.error);
+        }
+    } catch (err) {
+        console.error("Delete failed:", err);
+        alert("Failed to delete user.");
+    }
+}
+
+async function loadUserSummary() {
+    const userId = document.getElementById('userSelect').value;
+    if (!userId) return;
+
+    try {
+        const response = await fetch(`${API_URL}/user_summary/${userId}`);
+        const data = await response.json();
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        // Update Stats
+        document.getElementById('userStatsBlock').style.display = 'block';
+        document.getElementById('uTotalTrips').innerText = data.dataPointsUsed;
+
+        const m = data.keyMetrics || {};
+        document.getElementById('uTotalDist').innerText = m.totalDistance_km || 0;
+        document.getElementById('uAvgSpeed').innerText = m.avgSpeed_kmh || 0;
+        document.getElementById('uWeekday').innerText = m.weekdayRideRatio || 0;
+        document.getElementById('uDiversity').innerText = m.routeDiversityIndex || 0;
+
+        // Update Chart
+        updateUserPieChart(data.profileDistribution);
+
+    } catch (err) {
+        console.error("Error loading summary:", err);
+    }
+}
+
+function updateUserPieChart(dist) {
+    const labels = dist.map(d => d.personaId);
+    const values = dist.map(d => d.count);
+
+    // Generate colors dynamically or use a map
+    const trace = {
+        type: 'pie',
+        labels: labels,
+        values: values,
+        textinfo: 'label+percent',
+        insidetextorientation: 'radial',
+        automargin: true
+    };
+
+    const layout = {
+        height: 380,
+        margin: { "t": 0, "b": 0, "l": 0, "r": 0 },
+        showlegend: true
+    };
+
+    Plotly.newPlot('userPieChart', [trace], layout);
+}
+
+// Initial Load
+document.addEventListener('DOMContentLoaded', () => {
+    // Override existing listener slightly or add to it.
+    // Since existing uses DOMContentLoaded at line 17, this adds another listener.
+    // But we need to call refreshUserList().
+    refreshUserList();
+});

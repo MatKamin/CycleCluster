@@ -5,12 +5,15 @@ from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 import joblib
 from scipy.optimize import linear_sum_assignment
+import os
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 # Configuration
-INPUT_FILE = "user_features.csv"
-OUTPUT_FILE = "clustered_users.csv"
-MODEL_FILE = "gmm_model.pkl"
-PLOT_FILE = "cluster_visualization.png"
+INPUT_FILE = "../data/user_features.csv"
+OUTPUT_FILE = "../data/clustered_users.csv"
+MODEL_FILE = "../models/gmm_model.pkl"
+PLOT_FILE = "../graphics/cluster_visualization.png"
 
 class ClusterEngine:
     def __init__(self, n_components=10):
@@ -21,8 +24,8 @@ class ClusterEngine:
             max_iter=500,           
             n_init=5,               
             covariance_type='full',
-            # 🏆 WINNER: 0.01 Regularization
-            # Sharp enough to separate Urban/Safety, fuzzy enough for Soft Clustering
+
+            # Sharp enough to separate, fuzzy enough for Soft Clustering
             reg_covar=0.001 
         )
         self.scaler = StandardScaler()
@@ -30,20 +33,16 @@ class ClusterEngine:
 
     @staticmethod
     def apply_feature_weights(X_scaled):
-        # --- 🏆 APPLY WINNING WEIGHTS ---
         # 1. Variance (E-Bike Sensitivity)
-        # Winner: 1.5 (Strong enough to catch smoothness, not so strong it overfits)
         X_scaled[:, 2] *= 1.5
         
         # 2. Time/Date (Calendar Dampening)
-        # Winner: 1.0 (Increased to strictly separate Commuter vs Fair Weather)
         time_weight = 1.0
         X_scaled[:, 3] *= time_weight # Weekend
         X_scaled[:, 4] *= time_weight # Night
         X_scaled[:, 5] *= time_weight # Peak Hour
 
         # 3. Vibration (Surface Sensitivity)
-        # Boosted to detect Cobblestones/MTB even at high speeds
         X_scaled[:, 6] *= 3.0
         return X_scaled
 
@@ -63,7 +62,7 @@ class ClusterEngine:
         X = df[feature_cols].copy()
         X_scaled = self.scaler.fit_transform(X)
         
-        print("Applying Optimized Feature Weights (Acc: 99.85%)...")
+        print("Applying Optimized Feature Weights...")
         X_scaled = self.apply_feature_weights(X_scaled)
         
         print(f"Training GMM with {self.n_components} components...")
@@ -76,7 +75,7 @@ class ClusterEngine:
         all_personas = sorted(df['true_label'].unique())
         cost_matrix = np.zeros((self.n_components, len(all_personas)))
         
-        print(f"\n--- Cluster Mapping (1-to-1 Optimization) ---")
+        print(f"\n--- Cluster Mapping ---")
         for cluster_i in range(self.n_components):
             cluster_group = df[df['temp_cluster_id'] == cluster_i]
             for persona_j, persona_name in enumerate(all_personas):

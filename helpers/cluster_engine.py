@@ -7,8 +7,8 @@ import joblib
 from scipy.optimize import linear_sum_assignment
 
 # Configuration
-INPUT_FILE = "user_features.csv"
-OUTPUT_FILE = "clustered_users.csv"
+INPUT_FILE = "../data/user_features.csv"
+OUTPUT_FILE = "../data/clustered_users.csv"
 MODEL_FILE = "gmm_model.pkl"
 PLOT_FILE = "cluster_visualization.png"
 

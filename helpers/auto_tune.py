@@ -9,7 +9,7 @@ warnings.filterwarnings("ignore")
 # 1. Load the messy/realistic data
 print("Loading data...")
 try:
-    df = pd.read_csv("user_features.csv")
+    df = pd.read_csv("../data/user_features.csv")
 except:
     print("Error: Run 'python main.py' first to generate data features.")
     exit()

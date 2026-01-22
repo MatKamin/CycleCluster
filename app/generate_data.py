@@ -5,13 +5,15 @@ from datetime import datetime, timedelta
 import random
 import os
 
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
 # ==========================================
 # CONFIGURATION
 # ==========================================
 NUM_USERS = 1000 
 MIN_TRIPS = 50
 MAX_TRIPS = 100
-OUTPUT_FILE = "labeled_test_data.csv"
+OUTPUT_FILE = "../data/labeled_test_data.csv"
 
 TRIP_MIN_SECONDS = 300
 TRIP_MAX_SECONDS = 900
@@ -19,12 +21,12 @@ TRIP_MAX_SECONDS = 900
 # ==========================================
 # PERSONA DEFINITIONS (Gaussian Centers)
 # ==========================================
-# Instead of fixed values, these are now the "Mean" (Center) of the Bell Curve.
+# Instead of fixed values, these are the "Mean" (Center) of the Bell Curve.
 # The generator will apply a Standard Deviation (Spread) to every trip.
 PERSONAS = {
     "P_01_Commuter": { 
         "speed_avg": 19, "speed_std": 5.0, 
-        "stops_avg": 0.10, # Reduced to match "Green Wave" trips
+        "stops_avg": 0.10,
         "vib_avg": 1.0, 
         "gyro_scale": 1.0 
     },
@@ -47,7 +49,7 @@ PERSONAS = {
         "gyro_scale": 2.0 
     },
     "P_05_E-Bike": { 
-        "speed_avg": 24, "speed_std": 4.0, # Increased variance for realism
+        "speed_avg": 24, "speed_std": 4.0,
         "stops_avg": 0.05, 
         "vib_avg": 0.9, 
         "gyro_scale": 0.9 
@@ -97,7 +99,7 @@ def generate_complex_data():
         
     dummy_df = pd.DataFrame(columns=[
         "user_id", "timestamp", "persona_label", "gps_lat", "gps_lon", 
-        "gps_speed_kmh", "gps_alt", "acc_z", "gyro_x", "gyro_y", "gyro_z", 
+        "gps_speed_kmh", "gps_alt", "acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z", 
         "weather_temp_c", "weather_rain"
     ])
     dummy_df.to_csv(OUTPUT_FILE, index=False)
@@ -140,14 +142,31 @@ def generate_complex_data():
                 if random.random() < 0.5: hour = int(np.clip(np.random.normal(8, 1), 6, 11))
                 else: hour = int(np.clip(np.random.normal(17, 1), 15, 20))
             else:
-                hour = int(np.clip(np.random.normal(14, 4), 6, 22)) # Broad day spread
+                # Night Ride Probabilities
+                night_prob = 0.05 # Base chance for others
+                
+                if "E-Bike" in primary_persona_name:
+                    night_prob = 0.20 # Increased for E-Bike
+                elif "Fair" in primary_persona_name:
+                    night_prob = 0.01 # Almost zero for Fair Weather
+
+                if random.random() < night_prob:
+                     hour = int(np.clip(np.random.normal(23, 1), 0, 23))
+                else:
+                     hour = int(np.clip(np.random.normal(14, 4), 6, 22)) # Broad day spread
 
             start_time = base_date + timedelta(days=day_offset)
             start_time = start_time.replace(hour=hour % 24, minute=random.randint(0, 59))
             weather = get_weather(start_time)
 
             # ==========================================
-            # TRIP-LEVEL GAUSSIAN NOISE (The Thickener)
+            # USER-LEVEL BIAS (The Personality)
+            # ==========================================
+            # Some Commuters are fast (22kmh), some are slow (15kmh).
+            speed_bias = np.random.normal(1.0, 0.25) # +/- 25% User Variance
+
+            # ==========================================
+            # TRIP-LEVEL GAUSSIAN NOISE
             # ==========================================
             
             # 1. STOP PROBABILITY (Gaussian Center + Spread)
@@ -179,12 +198,16 @@ def generate_complex_data():
                     speed = 0.0
                 else:
                     # SPEED LOGIC
-                    base_avg = traits["speed_avg"] * trip_speed_mood
+                    # Base = Persona Avg * User Bias (Personality) * Trip Mood (Day-to-day var)
+                    base_avg = traits["speed_avg"] * speed_bias * trip_speed_mood
                     # Individual waypoint noise
                     speed = np.random.normal(base_avg, traits["speed_std"])
                     speed = max(0, speed)
                 
                 # VIB LOGIC
+                # X/Y are lateral/longitudinal, Z is vertical (Gravity + Bump)
+                acc_x = np.random.normal(0.0, trip_vib_base * 0.05)
+                acc_y = np.random.normal(0.0, trip_vib_base * 0.05)
                 acc_z = np.random.normal(1.0, trip_vib_base * 0.1) # Noise scales with intensity
                 
                 # GYRO LOGIC
@@ -201,6 +224,8 @@ def generate_complex_data():
                     "gps_lat": 48.20, "gps_lon": 16.37,
                     "gps_speed_kmh": round(speed, 1),
                     "gps_alt": 200,
+                    "acc_x": round(acc_x, 2), # NEW
+                    "acc_y": round(acc_y, 2), # NEW
                     "acc_z": round(acc_z, 2),
                     "gyro_x": round(gyro_x, 2),
                     "gyro_y": round(gyro_y, 2),
